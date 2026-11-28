@@ -3,7 +3,11 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY secret-santa-ui/package.json secret-santa-ui/package-lock.json ./
-RUN npm ci
+# The lock file was created on the office network, so its download links point to the company's internal
+# npm mirror, which a cloud server cannot reach. Rewrite them to the public registry (same packages,
+# same checksums) before installing.
+RUN sed -i -E 's#https://[^/"]+/artifactory/api/npm/[^/"]+/#https://registry.npmjs.org/#g' package-lock.json \
+ && npm ci
 COPY secret-santa-ui/ ./
 RUN npx ng build --configuration production
 
