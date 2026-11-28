@@ -1,0 +1,78 @@
+# Shared log settings: keep at most 3 x 10 MB log files per container so the disk never fills up
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ---------- PostgreSQL database (internal only, never exposed to the internet) ----------
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: secret-santa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d secret-santa"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+
+  # ---------- Spring Boot API (reachable only inside the Docker network) ----------
+  backend:
+    build:
+      context: ./secret-santa
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/secret-santa
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env (32+ characters)}
+      ADMIN_CODE: ${ADMIN_CODE:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set in .env (8+ characters)}
+      APP_URL: https://${DOMAIN:?DOMAIN must be set in .env}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-smtpauth.mail.saint-gobain.net}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-secret-santa@example.com}
+      MAIL_SMTP_AUTH: "true"
+      MAIL_STARTTLS: "true"
+      JAVA_OPTS: "-Xmx512m"
+    logging: *default-logging
+
+  # ---------- Caddy: HTTPS + Angular files + /api proxy (the ONLY public service) ----------
+  web:
+    build:
+      context: .
+      dockerfile: secret-santa-ui/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

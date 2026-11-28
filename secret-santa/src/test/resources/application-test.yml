@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:santa;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+santa:
+  app-url: http://localhost:4200
+  jwt:
+    secret: test-secret-test-secret-test-secret-123456
+    expiration-hours: 12
+  admin:
+    code: admin
+    password: admin-password
+    name: Test Admin
+    email: admin@test.local
+  mail:
+    enabled: false
+    from: santa@test.local
+    delay-ms: 0

@@ -1,0 +1,161 @@
+<h1>My wishlist</h1>
+
+@if (error()) {
+  <div class="alert alert-error">{{ error() }}</div>
+}
+
+@if (wishlist(); as w) {
+  @if (!w.open) {
+    <div class="card empty">
+      <p class="big">🎄 Wishlist is not open yet</p>
+      <p class="muted">Come back once the Secret Santa event has been announced.</p>
+    </div>
+  } @else {
+    <p class="muted">
+      Your Secret Santa for <strong>{{ w.eventName }}</strong> will see this table (read only).
+      Add up to three gift preferences per row and pick one or more categories.
+    </p>
+
+    <div class="card">
+      <div class="page-header">
+        <h2>My preferences ({{ w.items.length }})</h2>
+        <button type="button" class="btn btn-primary" (click)="startAdd()" [disabled]="busy()">+ Add row</button>
+      </div>
+
+      <div class="wish-table-wrap">
+        <table class="table wish-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Preference 1 *</th>
+              <th>Preference 2</th>
+              <th>Preference 3</th>
+              <th>Category</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of w.items; track item.id; let i = $index) {
+              @if (editingId() === item.id) {
+                <ng-container *ngTemplateOutlet="editor; context: { $implicit: i + 1, options: w.categoryOptions }" />
+              } @else {
+                <tr>
+                  <td>{{ i + 1 }}</td>
+                  <td class="pref"><app-pref [value]="item.preference1" /></td>
+                  <td class="pref"><app-pref [value]="item.preference2" /></td>
+                  <td class="pref"><app-pref [value]="item.preference3" /></td>
+                  <td>
+                    <div class="cat-list">
+                      @for (c of labels(item); track c) {
+                        <span class="tag">{{ c }}</span>
+                      } @empty {
+                        <span class="muted">—</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="actions">
+                    <button type="button" class="btn btn-small" (click)="startEdit(item)" [disabled]="busy()">Edit</button>
+                    <button type="button" class="btn btn-small btn-danger" (click)="remove(item)" [disabled]="busy()">
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              }
+            }
+            @if (editingId() === 'new') {
+              <ng-container *ngTemplateOutlet="editor; context: { $implicit: w.items.length + 1, options: w.categoryOptions }" />
+            }
+            @if (!w.items.length && editingId() === null) {
+              <tr>
+                <td colspan="6" class="muted center">Your wishlist is empty. Click "+ Add row" to add your first preferences.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+} @else if (!error()) {
+  <p class="muted">Loading…</p>
+}
+
+<ng-template #editor let-rowNumber let-options="options">
+  <tr class="editing">
+    <td>{{ rowNumber }}</td>
+    <td>
+      <input
+        type="text"
+        aria-label="Preference 1"
+        placeholder="e.g. Bluetooth headphones"
+        [maxLength]="maxPreference"
+        [value]="draft().preference1"
+        (input)="setText('preference1', $event)"
+        (keydown.enter)="save()"
+        (keydown.escape)="cancel()"
+      />
+      @if (submitted() && preference1Missing()) {
+        <small class="field-error">Preference 1 is required.</small>
+      }
+    </td>
+    <td>
+      <input
+        type="text"
+        aria-label="Preference 2"
+        placeholder="Optional"
+        [maxLength]="maxPreference"
+        [value]="draft().preference2"
+        (input)="setText('preference2', $event)"
+        (keydown.enter)="save()"
+        (keydown.escape)="cancel()"
+      />
+    </td>
+    <td>
+      <input
+        type="text"
+        aria-label="Preference 3"
+        placeholder="Optional"
+        [maxLength]="maxPreference"
+        [value]="draft().preference3"
+        (input)="setText('preference3', $event)"
+        (keydown.enter)="save()"
+        (keydown.escape)="cancel()"
+      />
+    </td>
+    <td>
+      <div class="chip-group" role="group" aria-label="Category">
+        @for (option of options; track option) {
+          <label class="chip" [class.selected]="draft().categories.includes(option)">
+            <input
+              type="checkbox"
+              [checked]="draft().categories.includes(option)"
+              (change)="toggleCategory(option, $event)"
+            />
+            {{ option }}
+          </label>
+        }
+      </div>
+      @if (otherSelected()) {
+        <input
+          class="other-input"
+          type="text"
+          aria-label="Other category"
+          placeholder="Type your category"
+          [maxLength]="maxOther"
+          [value]="draft().otherCategory"
+          (input)="setText('otherCategory', $event)"
+          (keydown.enter)="save()"
+          (keydown.escape)="cancel()"
+        />
+        @if (submitted() && otherMissing()) {
+          <small class="field-error">Please type the category for "Other".</small>
+        }
+      }
+    </td>
+    <td class="actions">
+      <button type="button" class="btn btn-small btn-primary" (click)="save()" [disabled]="saving()">
+        {{ saving() ? 'Saving…' : 'Save' }}
+      </button>
+      <button type="button" class="btn btn-small" (click)="cancel()" [disabled]="saving()">Cancel</button>
+    </td>
+  </tr>
+</ng-template>

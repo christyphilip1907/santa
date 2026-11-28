@@ -1,0 +1,91 @@
+<h1>Gift collection delegation</h1>
+<p class="muted">
+  Won't be around when the gifts are handed out? Choose a colleague to collect your gift for you.
+  Only the organisers (admins) can see who you picked.
+</p>
+
+@if (error()) {
+  <div class="alert alert-error">{{ error() }}</div>
+}
+@if (notice()) {
+  <div class="alert alert-success">{{ notice() }}</div>
+}
+
+@if (delegation(); as d) {
+  @if (!d.open || !d.canDelegate) {
+    <div class="card empty">
+      <p class="big">🎄 {{ d.open ? 'Not available' : 'Not open yet' }}</p>
+      <p class="muted">{{ d.message }}</p>
+    </div>
+  } @else {
+    @if (d.delegate && !editing()) {
+      <div class="card delegation-card">
+        <p class="muted">{{ d.eventName }} · your gift will be collected by</p>
+        <h2 class="delegate-name">🤝 {{ d.delegate.name }}</h2>
+        <p class="muted">{{ d.delegate.empCode }}</p>
+        @if (d.note) {
+          <p class="delegation-note">“{{ d.note }}”</p>
+        }
+        @if (d.updatedAt) {
+          <p class="muted small">Last updated {{ d.updatedAt | date: 'medium' }}</p>
+        }
+        <div class="row center-row">
+          <button type="button" class="btn btn-primary" (click)="startEdit()" [disabled]="saving()">Change</button>
+          <button type="button" class="btn btn-danger" (click)="remove()" [disabled]="saving()">
+            {{ saving() ? 'Removing…' : 'Remove delegation' }}
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (showForm()) {
+      <div class="card">
+        <h2>{{ d.delegate ? 'Change who collects your gift' : 'Who should collect your gift?' }}</h2>
+        <p class="muted small">Event: <strong>{{ d.eventName }}</strong></p>
+
+        <label for="delegate-search">Find a colleague</label>
+        <input
+          id="delegate-search"
+          type="search"
+          placeholder="Search by name or employee ID…"
+          [value]="search()"
+          (input)="setText('search', $event)"
+        />
+
+        <label for="delegate-select">Colleague *</label>
+        <select id="delegate-select" class="delegate-select" size="6" (change)="select($event)">
+          @for (c of filtered(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === selectedId()">{{ c.name }} ({{ c.empCode }})</option>
+          } @empty {
+            <option disabled value="">No colleague matches "{{ search() }}"</option>
+          }
+        </select>
+        @if (submitted() && selectedId() === null) {
+          <small class="field-error">Please choose a colleague.</small>
+        }
+
+        <label for="delegate-note">Note for the organisers (optional)</label>
+        <textarea
+          id="delegate-note"
+          rows="3"
+          placeholder="e.g. I'm on leave from 22 to 26 December"
+          [maxLength]="maxNote"
+          [value]="note()"
+          (input)="setText('note', $event)"
+        ></textarea>
+        <p class="muted small">{{ note().length }} / {{ maxNote }}</p>
+
+        <div class="row right">
+          @if (d.delegate) {
+            <button type="button" class="btn" (click)="cancel()" [disabled]="saving()">Cancel</button>
+          }
+          <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Save delegation' }}
+          </button>
+        </div>
+      </div>
+    }
+  }
+} @else if (!error()) {
+  <p class="muted">Loading…</p>
+}

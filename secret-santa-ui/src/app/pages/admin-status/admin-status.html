@@ -1,0 +1,118 @@
+<div class="page-header">
+  <h1>E-mail status</h1>
+  <div class="muted small">
+    Auto-refreshes every 5 seconds
+    @if (lastUpdated(); as t) {
+      · last updated {{ t | date: 'mediumTime' }}
+    }
+    <button type="button" class="btn btn-link" (click)="refresh()">Refresh now</button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert alert-error">{{ error() }}</div>
+}
+@if (notice()) {
+  <div class="alert alert-success">{{ notice() }}</div>
+}
+
+@if (event() === undefined) {
+  <p class="muted">Loading…</p>
+} @else if (event() === null) {
+  <div class="card empty">No event yet. Start on the <a routerLink="/admin/draw">draw page</a>.</div>
+} @else if (event(); as ev) {
+  @if (events().length > 0) {
+    <div class="row event-select">
+      <label for="event-select"><strong>Event</strong></label>
+      <select id="event-select" [value]="ev.id" (change)="selectEvent($any($event.target).value)">
+        @for (e of events(); track e.id; let first = $first) {
+          <option [value]="e.id" [selected]="e.id === ev.id">
+            {{ e.name }} · {{ e.status }} · {{ e.createdAt | date: 'mediumDate' }} · {{ e.participants }} participants{{ first ? ' (latest)' : '' }}
+          </option>
+        }
+      </select>
+      @if (ev.assignments.length > 0) {
+        <button type="button" class="btn btn-small" [disabled]="exporting()" (click)="exportDraw(ev)">
+          {{ exporting() ? 'Exporting…' : '📥 Download Excel' }}
+        </button>
+      }
+    </div>
+  }
+  <p>
+    <strong>{{ ev.name }}</strong>
+    <span [class]="'status status-' + ev.status.toLowerCase()">{{ ev.status }}</span>
+    @if (!isLatest()) {
+      <span class="muted"> · Older event, read-only. Resend is only possible for the latest event.</span>
+    } @else if (!isConfirmed()) {
+      <span class="muted"> · This draw is not confirmed yet, so no e-mails have been sent. Confirm it on the
+        <a routerLink="/admin/draw">draw page</a>.</span>
+    }
+  </p>
+
+  <div class="counts">
+    <button type="button" class="count-card" [class.selected]="filter() === 'ALL'" (click)="filter.set('ALL')">
+      <span class="count">{{ ev.assignments.length }}</span>
+      <span class="label">Total</span>
+    </button>
+    @for (s of statuses; track s) {
+      <button
+        type="button"
+        [class]="'count-card count-' + s.toLowerCase()"
+        [class.selected]="filter() === s"
+        (click)="filter.set(s)"
+      >
+        <span class="count">{{ ev.counts[s] }}</span>
+        <span class="label">{{ s }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="row">
+    <input
+      type="search"
+      placeholder="Search giver, e-mail or receiver…"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+    />
+  </div>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Giver</th>
+        <th>E-mail</th>
+        <th>Receiver</th>
+        <th>Status</th>
+        <th>Sent at</th>
+        <th>Error</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (a of rows(); track a.id) {
+        <tr>
+          <td>{{ a.giverName }} <span class="muted">({{ a.giverCode }})</span></td>
+          <td>{{ a.giverEmail }}</td>
+          <td>{{ a.receiverName }}</td>
+          <td><span [class]="'status status-' + a.msgStatus.toLowerCase()">{{ a.msgStatus }}</span></td>
+          <td>{{ a.msgSentAt ? (a.msgSentAt | date: 'short') : '—' }}</td>
+          <td class="error-text">{{ a.error ?? '' }}</td>
+          <td>
+            <button
+              type="button"
+              class="btn btn-small"
+              [disabled]="!isConfirmed() || !isLatest() || isResending(a.id)"
+              (click)="resend(a)"
+            >
+              {{ isResending(a.id) ? 'Sending…' : 'Resend' }}
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="muted center">No matching rows.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

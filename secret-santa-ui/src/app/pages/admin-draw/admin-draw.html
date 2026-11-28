@@ -1,0 +1,246 @@
+<h1>Secret Santa draw</h1>
+
+<section class="card">
+  <h2>1. Upload participants</h2>
+  <p class="muted">
+    CSV columns: <code>empCode,name,email,group,role</code>. <code>group</code> is OFFICE (default) or REMOTE,
+    <code>role</code> is EMPLOYEE (default) or ADMIN. Everyone in the file joins the draw; everyone else is removed from it.
+  </p>
+  <div class="row">
+    <input #fileInput type="file" accept=".csv,text/csv" (change)="onFileSelected(fileInput)" />
+    <button type="button" class="btn btn-primary" [disabled]="uploading() || !file()" (click)="upload(fileInput)">
+      {{ uploading() ? 'Uploading…' : 'Upload CSV' }}
+    </button>
+  </div>
+
+  @if (uploadError()) {
+    <div class="alert alert-error">{{ uploadError() }}</div>
+  }
+  @if (uploadSummary(); as s) {
+    <div class="alert" [class.alert-success]="s.errors.length === 0" [class.alert-warning]="s.errors.length > 0">
+      Processed {{ s.totalRows }} rows: <strong>{{ s.created }}</strong> created,
+      <strong>{{ s.updated }}</strong> updated, <strong>{{ s.deactivated }}</strong> removed from the draw,
+      <strong>{{ s.errors.length }}</strong> with errors.
+      @if (s.draftDrawCleared) {
+        <br />The participant list changed, so the draft draw was cleared. Please generate it again.
+      }
+      @if (s.created + s.updated === 0) {
+        <br />No valid rows were found, so nothing was changed.
+      }
+    </div>
+    @if (s.errors.length > 0) {
+      <table class="table compact">
+        <thead>
+          <tr><th>Row</th><th>Emp code</th><th>Problem</th></tr>
+        </thead>
+        <tbody>
+          @for (e of s.errors; track $index) {
+            <tr>
+              <td>{{ e.row }}</td>
+              <td>{{ e.empCode ?? '—' }}</td>
+              <td>{{ e.message }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+<section class="card">
+  <h2>2. Event</h2>
+  @if (event() === undefined) {
+    <p class="muted">Loading…</p>
+  } @else {
+    @if (event(); as ev) {
+      <p>
+        Latest event: <strong>{{ ev.name }}</strong>
+        <span [class]="'status status-' + ev.status.toLowerCase()">{{ ev.status }}</span>
+        <span class="muted"> · created {{ ev.createdAt | date: 'medium' }}</span>
+      </p>
+    } @else {
+      <p class="muted">No event yet. Create one so employees can start adding wishlist items.</p>
+    }
+    @if (canCreateEvent()) {
+      <div class="row">
+        <input
+          type="text"
+          placeholder="Event name (optional, e.g. Secret Santa 2026)"
+          maxlength="150"
+          [value]="eventName()"
+          (input)="eventName.set($any($event.target).value)"
+        />
+        <button type="button" class="btn" [disabled]="busy()" (click)="createEvent()">Create event</button>
+      </div>
+    }
+  }
+</section>
+
+<section class="card">
+  <h2>3. Upload wishlists (Excel)</h2>
+  <p class="muted">
+    Optional initial load. Excel <code>.xlsx</code>, first sheet, header row:
+    <code>empCode | Preference 1 | Preference 2 | Preference 3 | Category</code>.
+    Category can hold several values separated by commas (e.g. <code>Bags, Watches</code>); values not in the list
+    are saved as "Other". For every employee in the file, their existing rows for the latest event are replaced.
+  </p>
+  @if (!event()) {
+    <p class="muted">Create an event first.</p>
+  } @else {
+    <div class="row">
+      <input #wishInput type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+             (change)="onWishFileSelected(wishInput)" />
+      <button type="button" class="btn btn-primary" [disabled]="wishUploading() || !wishFile()" (click)="uploadWishlist(wishInput)">
+        {{ wishUploading() ? 'Uploading…' : 'Upload Excel' }}
+      </button>
+    </div>
+  }
+
+  @if (wishError()) {
+    <div class="alert alert-error">{{ wishError() }}</div>
+  }
+  @if (wishSummary(); as s) {
+    <div class="alert" [class.alert-success]="s.errors.length === 0" [class.alert-warning]="s.errors.length > 0">
+      Event <strong>{{ s.eventName }}</strong>: processed {{ s.totalRows }} rows,
+      <strong>{{ s.imported }}</strong> imported for <strong>{{ s.employees }}</strong> employees,
+      <strong>{{ s.errors.length }}</strong> with errors.
+    </div>
+    @if (s.errors.length > 0) {
+      <table class="table compact">
+        <thead>
+          <tr><th>Row</th><th>Emp code</th><th>Problem</th></tr>
+        </thead>
+        <tbody>
+          @for (e of s.errors; track $index) {
+            <tr>
+              <td>{{ e.row }}</td>
+              <td>{{ e.empCode ?? '—' }}</td>
+              <td>{{ e.message }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+<section class="card">
+  <h2>4. Draw</h2>
+  @if (error()) {
+    <div class="alert alert-error">{{ error() }}</div>
+  }
+  @if (info()) {
+    <div class="alert alert-success">{{ info() }}</div>
+  }
+
+  @if (isConfirmed()) {
+    <p>
+      The draw for <strong>{{ event()?.name }}</strong> is confirmed and locked.
+      Follow the e-mails on the <a routerLink="/admin/status">status page</a>.
+      Starting a new draw creates a new event; old events stay in the history.
+    </p>
+  } @else {
+    <p class="muted">
+      People are only matched within their own group (OFFICE with OFFICE, REMOTE with REMOTE).
+      Re-shuffle as often as you like — nothing is e-mailed until you confirm.
+    </p>
+  }
+
+  <div class="mail-box" [class.mail-off]="mail() && !mail()!.enabled">
+    @if (mail(); as m) {
+      @if (m.enabled) {
+        <p>
+          ✉️ E-mail sending is <strong>ON</strong>: {{ m.host }}:{{ m.port }}
+          @if (m.username) { as <strong>{{ m.username }}</strong> }, from <strong>{{ m.from }}</strong>.
+        </p>
+      } @else {
+        <p>
+          ⚠️ E-mail sending is <strong>OFF</strong> (MAIL_ENABLED=false). "Confirm &amp; send" will only write
+          the e-mails to the backend log; nobody will receive them.
+        </p>
+      }
+      <div class="row">
+        <input
+          type="text"
+          placeholder="Send a test e-mail to… (e.g. your own address)"
+          maxlength="254"
+          [value]="testTo()"
+          (input)="testTo.set($any($event.target).value)"
+          (keydown.enter)="sendTestMail()"
+        />
+        <button type="button" class="btn" [disabled]="testing() || !testTo().trim()" (click)="sendTestMail()">
+          {{ testing() ? 'Sending…' : 'Send test e-mail' }}
+        </button>
+      </div>
+      @if (testResult(); as r) {
+        <div class="alert" [class.alert-success]="r.ok" [class.alert-error]="!r.ok">{{ r.text }}</div>
+      }
+    } @else {
+      <p class="muted">Checking e-mail settings…</p>
+    }
+  </div>
+
+  <div class="row">
+    <button type="button" class="btn btn-primary" [disabled]="busy() || event() === undefined" (click)="generate()">
+      {{ busy() ? 'Working…' : generateLabel() }}
+    </button>
+    @if (hasDraftPreview()) {
+      <button type="button" class="btn" [disabled]="busy() || exporting()" (click)="exportDraw()"
+              title="Download the draw with automatic checks to verify it before sending">
+        {{ exporting() ? 'Exporting…' : '📥 Download Excel' }}
+      </button>
+      <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="showConfirm.set(true)">
+        ✉️ Confirm &amp; send
+      </button>
+    }
+  </div>
+  @if (hasDraftPreview()) {
+    <p class="muted small">
+      Tip: download the Excel to verify the draw. Sheet <strong>Checks</strong> confirms everyone gives and receives
+      exactly one gift, nobody draws themselves, groups are respected and no active participant is missing.
+    </p>
+  }
+
+  @if (hasDraftPreview()) {
+    <h3>
+      Preview · {{ assignments().length }} participants
+      <span class="muted">({{ groupCounts().office }} office, {{ groupCounts().remote }} remote)</span>
+    </h3>
+    <table class="table">
+      <thead>
+        <tr><th>Group</th><th>Giver</th><th>Gives to</th></tr>
+      </thead>
+      <tbody>
+        @for (a of assignments(); track a.id) {
+          <tr>
+            <td><span class="tag" [class.tag-remote]="a.group === 'REMOTE'">{{ a.group }}</span></td>
+            <td>{{ a.giverName }} <span class="muted">({{ a.giverCode }})</span></td>
+            <td>🎁 {{ a.receiverName }} <span class="muted">({{ a.receiverCode }})</span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>
+
+@if (showConfirm()) {
+  <div class="modal-backdrop" (click)="showConfirm.set(false)">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" (click)="$event.stopPropagation()">
+      <h2 id="confirm-title">Confirm &amp; send?</h2>
+      <p>
+        This locks the draw for <strong>{{ event()?.name }}</strong> and e-mails
+        <strong>{{ assignments().length }}</strong> participants their match and a new temporary password.
+      </p>
+      <p class="muted">This cannot be undone.</p>
+      @if (mail() && !mail()!.enabled) {
+        <div class="alert alert-warning">
+          E-mail sending is OFF. Nobody will receive an e-mail; they would only appear in the backend log.
+        </div>
+      }
+      <div class="row right">
+        <button type="button" class="btn" (click)="showConfirm.set(false)">Cancel</button>
+        <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="confirmAndSend()">Yes, confirm &amp; send</button>
+      </div>
+    </div>
+  </div>
+}

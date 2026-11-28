@@ -1,0 +1,11 @@
+empCode,name,email,group,role
+E1001,Alice Johnson,alice.johnson@example.com,OFFICE,EMPLOYEE
+E1002,Bob Smith,bob.smith@example.com,OFFICE,
+E1003,Carol White,carol.white@example.com,OFFICE,ADMIN
+E1004,David Brown,david.brown@example.com,,EMPLOYEE
+E1005,Emma Davis,emma.davis@example.com,OFFICE,
+E1006,Frank Miller,frank.miller@example.com,REMOTE,
+E1007,Grace Wilson,grace.wilson@example.com,REMOTE,EMPLOYEE
+E1008,Henry Moore,henry.moore@example.com,REMOTE,
+E1009,Isla Taylor,isla.taylor@example.com,OFFICE,
+E1010,Jack Anderson,jack.anderson@example.com,REMOTE,

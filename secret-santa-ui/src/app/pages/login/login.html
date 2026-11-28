@@ -1,0 +1,26 @@
+<div class="login-page">
+  <form class="card login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h1>🎅 Secret Santa</h1>
+    <p class="muted">Log in with your employee ID and the password from your e-mail.</p>
+
+    @if (error()) {
+      <div class="alert alert-error" role="alert">{{ error() }}</div>
+    }
+
+    <label for="empCode">Employee ID</label>
+    <input id="empCode" type="text" formControlName="empCode" autocomplete="username" autofocus />
+    @if (form.controls.empCode.touched && form.controls.empCode.invalid) {
+      <small class="field-error">Employee ID is required.</small>
+    }
+
+    <label for="password">Password</label>
+    <input id="password" type="password" formControlName="password" autocomplete="current-password" />
+    @if (form.controls.password.touched && form.controls.password.invalid) {
+      <small class="field-error">Password is required.</small>
+    }
+
+    <button type="submit" class="btn btn-primary btn-block" [disabled]="loading()">
+      {{ loading() ? 'Logging in…' : 'Log in' }}
+    </button>
+  </form>
+</div>

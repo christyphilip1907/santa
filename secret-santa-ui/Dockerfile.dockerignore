@@ -1,0 +1,10 @@
+# Used only for the "web" build (context = repo root). Paths are relative to the repo root.
+.git
+.env
+secret-santa/
+**/node_modules/
+**/dist/
+**/.angular/
+**/.idea/
+**/.vscode/
+*.iml

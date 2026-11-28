@@ -1,0 +1,67 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: secret-santa
+  # Local development: put your own values (e.g. MAIL_PASSWORD) in secret-santa/.env (git-ignored, KEY=value lines).
+  # Real environment variables win over this file. In Docker there is no such file, so it is simply skipped.
+  config:
+    import: optional:file:.env[.properties]
+  # Defaults are for local development only. Docker/production values come from environment variables.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/secret-santa}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:root}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    protocol: smtp
+    default-encoding: UTF-8
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    # true = refuse to start when the SMTP server is unreachable. "Confirm & send" always checks it anyway.
+    test-connection: ${MAIL_TEST_CONNECTION:false}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_STARTTLS:true}
+            required: ${MAIL_STARTTLS_REQUIRED:true}
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+santa:
+  app-url: ${APP_URL:http://localhost:4200}
+  jwt:
+    # Local-dev placeholder only. Always set a real JWT_SECRET (32+ random chars) in production.
+    secret: ${JWT_SECRET:local-dev-only-insecure-jwt-secret-change-me}
+    expiration-hours: 12
+  admin:
+    code: ${ADMIN_CODE:admin}
+    # No default on purpose: the app refuses to start until ADMIN_PASSWORD (8+ chars) is set.
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Santa Admin}
+    email: ${ADMIN_EMAIL:admin@example.com}
+  mail:
+    # E-mails are only logged by default. Set MAIL_ENABLED=true to really send them.
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:${MAIL_USER:secret-santa@example.com}}
+    delay-ms: ${MAIL_DELAY_MS:1500}
