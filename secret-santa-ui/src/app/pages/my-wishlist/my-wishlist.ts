@@ -6,8 +6,6 @@ import { PreferenceCell, categoryLabels } from '../../core/wishlist-table';
 import { MeService } from '../../services/me.service';
 
 const OTHER = 'Other';
-const MAX_PREFERENCE = 500;
-const MAX_OTHER = 100;
 
 interface Draft {
   preference1: string;
@@ -37,12 +35,13 @@ export class MyWishlistPage {
   protected readonly draft = signal<Draft>(EMPTY_DRAFT);
   protected readonly submitted = signal(false);
 
-  protected readonly maxPreference = MAX_PREFERENCE;
-  protected readonly maxOther = MAX_OTHER;
   protected readonly labels = categoryLabels;
 
   protected readonly otherSelected = computed(() => this.draft().categories.includes(OTHER));
-  protected readonly preference1Missing = computed(() => !this.draft().preference1.trim());
+  protected readonly draftEmpty = computed(() => {
+    const d = this.draft();
+    return !d.preference1.trim() && !d.preference2.trim() && !d.preference3.trim() && !d.categories.length;
+  });
   protected readonly otherMissing = computed(() => this.otherSelected() && !this.draft().otherCategory.trim());
   protected readonly busy = computed(() => this.editingId() !== null);
 
@@ -66,7 +65,7 @@ export class MyWishlistPage {
 
   protected startEdit(item: WishlistItem): void {
     this.draft.set({
-      preference1: item.preference1,
+      preference1: item.preference1 ?? '',
       preference2: item.preference2 ?? '',
       preference3: item.preference3 ?? '',
       categories: [...item.categories],
@@ -98,12 +97,12 @@ export class MyWishlistPage {
 
   protected save(): void {
     this.submitted.set(true);
-    if (this.saving() || this.preference1Missing() || this.otherMissing()) {
+    if (this.saving() || this.draftEmpty() || this.otherMissing()) {
       return;
     }
     const d = this.draft();
     const request: WishlistItemRequest = {
-      preference1: d.preference1.trim(),
+      preference1: d.preference1.trim() || null,
       preference2: d.preference2.trim() || null,
       preference3: d.preference3.trim() || null,
       categories: d.categories,
@@ -138,7 +137,8 @@ export class MyWishlistPage {
   }
 
   protected remove(item: WishlistItem): void {
-    if (!confirm(`Delete the row "${item.preference1}" from your wishlist?`)) {
+    const label = item.preference1 ?? item.preference2 ?? item.preference3 ?? categoryLabels(item).join(', ');
+    if (!confirm(label ? `Delete the row "${label}" from your wishlist?` : 'Delete this empty row from your wishlist?')) {
       return;
     }
     this.error.set(null);

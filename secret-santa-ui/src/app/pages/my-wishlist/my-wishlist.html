@@ -27,7 +27,7 @@
           <thead>
             <tr>
               <th>#</th>
-              <th>Preference 1 *</th>
+              <th>Preference 1</th>
               <th>Preference 2</th>
               <th>Preference 3</th>
               <th>Category</th>
@@ -87,22 +87,17 @@
         type="text"
         aria-label="Preference 1"
         placeholder="e.g. Bluetooth headphones"
-        [maxLength]="maxPreference"
         [value]="draft().preference1"
         (input)="setText('preference1', $event)"
         (keydown.enter)="save()"
         (keydown.escape)="cancel()"
       />
-      @if (submitted() && preference1Missing()) {
-        <small class="field-error">Preference 1 is required.</small>
-      }
     </td>
     <td>
       <input
         type="text"
         aria-label="Preference 2"
         placeholder="Optional"
-        [maxLength]="maxPreference"
         [value]="draft().preference2"
         (input)="setText('preference2', $event)"
         (keydown.enter)="save()"
@@ -114,7 +109,6 @@
         type="text"
         aria-label="Preference 3"
         placeholder="Optional"
-        [maxLength]="maxPreference"
         [value]="draft().preference3"
         (input)="setText('preference3', $event)"
         (keydown.enter)="save()"
@@ -140,7 +134,6 @@
           type="text"
           aria-label="Other category"
           placeholder="Type your category"
-          [maxLength]="maxOther"
           [value]="draft().otherCategory"
           (input)="setText('otherCategory', $event)"
           (keydown.enter)="save()"
@@ -156,6 +149,9 @@
         {{ saving() ? 'Saving…' : 'Save' }}
       </button>
       <button type="button" class="btn btn-small" (click)="cancel()" [disabled]="saving()">Cancel</button>
+      @if (submitted() && draftEmpty()) {
+        <small class="field-error">Fill in at least one preference or category.</small>
+      }
     </td>
   </tr>
 </ng-template>

@@ -75,7 +75,7 @@ export interface EventSummary {
 
 export interface WishlistItem {
   id: number;
-  preference1: string;
+  preference1: string | null;
   preference2: string | null;
   preference3: string | null;
   categories: string[];
@@ -83,7 +83,7 @@ export interface WishlistItem {
 }
 
 export interface WishlistItemRequest {
-  preference1: string;
+  preference1: string | null;
   preference2: string | null;
   preference3: string | null;
   categories: string[];
