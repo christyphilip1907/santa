@@ -41,18 +41,15 @@ public class WishlistItem {
     @JoinColumn(name = "employee_id", nullable = false)
     private Employee employee;
 
-    @Column(nullable = false, length = 500)
     private String preference1;
 
-    @Column(length = 500)
     private String preference2;
 
-    @Column(length = 500)
     private String preference3;
 
     @Column(length = 500)
     private String categories;
 
-    @Column(name = "other_category", length = 100)
+    @Column(name = "other_category")
     private String otherCategory;
 }

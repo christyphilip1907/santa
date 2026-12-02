@@ -94,9 +94,15 @@ public class WishlistService {
         if (otherSelected && other == null) {
             throw new BadRequestException("Please describe the 'Other' category.");
         }
-        item.setPreference1(request.preference1().trim());
-        item.setPreference2(blankToNull(request.preference2()));
-        item.setPreference3(blankToNull(request.preference3()));
+        String preference1 = blankToNull(request.preference1());
+        String preference2 = blankToNull(request.preference2());
+        String preference3 = blankToNull(request.preference3());
+        if (preference1 == null && preference2 == null && preference3 == null && categories.isEmpty()) {
+            throw new BadRequestException("Please fill in at least one preference or category.");
+        }
+        item.setPreference1(preference1);
+        item.setPreference2(preference2);
+        item.setPreference3(preference3);
         item.setCategories(WishlistCategories.join(categories));
         item.setOtherCategory(otherSelected ? other : null);
     }

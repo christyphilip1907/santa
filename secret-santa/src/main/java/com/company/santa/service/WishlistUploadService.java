@@ -67,9 +67,6 @@ public class WishlistUploadService {
             Map.entry("category", COL_CATEGORY),
             Map.entry("categories", COL_CATEGORY));
 
-    private static final int MAX_PREFERENCE = 500;
-    private static final int MAX_OTHER = 100;
-
     private final EventRepository eventRepository;
     private final EmployeeRepository employeeRepository;
     private final WishlistRepository wishlistRepository;
@@ -125,7 +122,8 @@ public class WishlistUploadService {
                 String pref2 = cell(row, columns.get(COL_PREF2), formatter, evaluator);
                 String pref3 = cell(row, columns.get(COL_PREF3), formatter, evaluator);
                 String category = cell(row, columns.get(COL_CATEGORY), formatter, evaluator);
-                if (empCode.isEmpty() && pref1.isEmpty() && pref2.isEmpty() && pref3.isEmpty() && category.isEmpty()) {
+                // Rows without any wishlist content (even if they have an empCode) are skipped.
+                if (pref1.isEmpty() && pref2.isEmpty() && pref3.isEmpty() && category.isEmpty()) {
                     continue;
                 }
                 totalRows++;
@@ -141,20 +139,10 @@ public class WishlistUploadService {
                         problems.add("unknown empCode (upload the employee CSV first)");
                     }
                 }
-                if (pref1.isEmpty()) {
-                    problems.add("Preference 1 is required");
-                }
-                checkLength(pref1, "Preference 1", problems);
-                checkLength(pref2, "Preference 2", problems);
-                checkLength(pref3, "Preference 3", problems);
-
                 ParsedCategories parsed = parseCategories(category);
-                if (parsed.other() != null && parsed.other().length() > MAX_OTHER) {
-                    problems.add("custom category text must be at most " + MAX_OTHER + " characters");
-                }
 
                 if (problems.isEmpty()) {
-                    rows.add(new ParsedRow(employee.getId(), pref1, emptyToNull(pref2), emptyToNull(pref3),
+                    rows.add(new ParsedRow(employee.getId(), emptyToNull(pref1), emptyToNull(pref2), emptyToNull(pref3),
                             WishlistCategories.join(parsed.categories()), parsed.other()));
                 } else {
                     errors.add(new RowError(excelRow, empCode.isEmpty() ? null : empCode, String.join("; ", problems)));
@@ -248,12 +236,6 @@ public class WishlistUploadService {
         }
         Cell cell = row.getCell(index);
         return cell == null ? "" : formatter.formatCellValue(cell, evaluator).trim();
-    }
-
-    private static void checkLength(String value, String label, List<String> problems) {
-        if (value.length() > MAX_PREFERENCE) {
-            problems.add(label + " must be at most " + MAX_PREFERENCE + " characters");
-        }
     }
 
     private static String emptyToNull(String value) {

@@ -103,20 +103,21 @@ class WishlistUploadAndCategoryTest {
                 new Object[]{1002, "Watch", null, null, "watches"},
                 new Object[]{},
                 new Object[]{"E9", "Book", null, null, null},
-                new Object[]{"E1", null, "No first preference", null, null}));
+                new Object[]{"E1", null, "No first preference", null, null},
+                new Object[]{"E1", null, null, null, null}));
 
         assertThat(summary.totalRows()).isEqualTo(5);
-        assertThat(summary.imported()).isEqualTo(3);
+        assertThat(summary.imported()).isEqualTo(4);
         assertThat(summary.employees()).isEqualTo(2);
-        assertThat(summary.errors()).hasSize(2);
+        assertThat(summary.errors()).hasSize(1);
         assertThat(summary.errors().get(0).row()).isEqualTo(6);
         assertThat(summary.errors().get(0).message()).contains("unknown empCode");
-        assertThat(summary.errors().get(1).message()).contains("Preference 1 is required");
 
         Long eventId = summary.eventId();
         List<WishlistItem> e1Items = wishlistRepository.findByEventIdAndEmployeeId(eventId, e1.getId()).stream()
                 .sorted(Comparator.comparing(WishlistItem::getId)).toList();
-        assertThat(e1Items).extracting(WishlistItem::getPreference1).containsExactly("Helmet", "Mug");
+        assertThat(e1Items).extracting(WishlistItem::getPreference1).containsExactly("Helmet", "Mug", null);
+        assertThat(e1Items.get(2).getPreference2()).isEqualTo("No first preference");
         assertThat(e1Items.get(0).getCategories()).isEqualTo("Riding Gear;Bags");
         assertThat(e1Items.get(0).getPreference3()).isEqualTo("Jacket");
         assertThat(e1Items.get(1).getCategories()).isEqualTo("Show pieces or Desk Items;Other");
@@ -124,6 +125,26 @@ class WishlistUploadAndCategoryTest {
 
         assertThat(wishlistRepository.findByEventIdAndEmployeeId(eventId, e2.getId()))
                 .extracting(WishlistItem::getCategories).containsExactly("Watches");
+    }
+
+    @Test
+    void itemsNeedNoFirstPreferenceAndHaveNoLengthLimit() {
+        Employee e1 = employee("E1");
+        eventService.createDraft("Xmas");
+        String longText = "x".repeat(2000);
+
+        WishlistItemResponse saved = wishlistService.create(e1.getId(),
+                new WishlistItemRequest("  ", longText, null, List.of("Other"), longText));
+
+        WishlistItem item = wishlistRepository.findById(saved.id()).orElseThrow();
+        assertThat(item.getPreference1()).isNull();
+        assertThat(item.getPreference2()).hasSize(2000);
+        assertThat(item.getOtherCategory()).hasSize(2000);
+
+        assertThatThrownBy(() -> wishlistService.create(e1.getId(),
+                new WishlistItemRequest(null, " ", null, List.of(), null)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("at least one preference or category");
     }
 
     @Test
